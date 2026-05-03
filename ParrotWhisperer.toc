@@ -1,0 +1,8 @@
+## Interface: 11500, 11501, 11502, 11503, 11504, 11505, 11506, 11507, 11508
+## Title: ParrotWhisperer
+## Notes: Bulk-whisper everyone from your /who results — useful for guild recruiting and HC death announcements.
+## Author: Deludedmoonboi
+## Version: @project-version@
+## X-Curse-Project-ID: 1124761
+
+ParrotWhisperer.lua
