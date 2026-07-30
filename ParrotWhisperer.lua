@@ -174,15 +174,6 @@ function ParrotWhisperer:ModifyWhoFrame()
         end
     end)
 
-    -- Add "Clear Memory" button
-    local clearMemoryButton = CreateFrame("Button", "ParrotWhispererClearMemoryButton", parrotWhispererFrame, "UIPanelButtonTemplate")
-    clearMemoryButton:SetSize(100, 22)
-    clearMemoryButton:SetPoint("TOPLEFT", sendAllButton, "TOPRIGHT", 5, 0)
-    clearMemoryButton:SetText("Clear Memory")
-    clearMemoryButton:SetScript("OnClick", function(self)
-        ParrotWhisperer:ClearMemory()
-    end)
-
     inputBox:SetScript("OnEditFocusGained", function(self)
         if self:GetText() == "Enter message here" then
             self:SetText("")
@@ -279,11 +270,6 @@ function ParrotWhisperer:StopSending()
     self.message = nil
     print("Parrot Whisperer: Stopped sending messages.")
     ParrotWhispererSendAllButton:SetText("Send to All")
-end
-
-function ParrotWhisperer:ClearMemory()
-    wipe(self.messagedPlayers)
-    print("Parrot Whisperer: Memory cleared. All players can be messaged again.")
 end
 
 -- Initialize the addon
