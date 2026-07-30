@@ -7,7 +7,8 @@ An addon for WoW Classic Era / Hardcore / Season of Discovery that lets you whis
 - **Hooks into the `/who` frame** — opens a side panel automatically whenever you bring up the Who window
 - **Type once, send to all** — write your message, click "Send to All", and ParrotWhisperer whispers each player in the search results sequentially
 - **Respects WoW limits** — character counter (255 max per whisper), 2-second delay between messages so you don't trip Blizzard's anti-spam
-- **Tracks who you've messaged** — won't double-whisper the same player in a session
+- **Skips people who are busy** — "Exclude busy (dungeon/raid)" is on by default and drops anyone whose `/who` zone is a dungeon or raid, so you're not pinging a group mid-Deadmines
+- **Skips people you've already reached** — "Exclude already messaged" is on by default and remembers every recipient for the session; untick it to deliberately send a second, different message to the same list
 - **Movable side panel** — drag to reposition, hide/show with the toggle button
 
 ## Install
@@ -22,7 +23,8 @@ An addon for WoW Classic Era / Hardcore / Season of Discovery that lets you whis
 2. Search for whatever players you want to message (e.g. all Mages on your realm, all level 60s, etc.)
 3. The Parrot Whisperer panel appears next to the Who frame
 4. Type your message
-5. Click **Send to All** — sit back while it whispers each player one at a time
+5. Leave the two **Exclude** boxes ticked to skip anyone currently in an instance and anyone you've already whispered this session — untick either to widen the net
+6. Click **Send to All** — sit back while it whispers each player one at a time
 
 ## Recommended uses
 

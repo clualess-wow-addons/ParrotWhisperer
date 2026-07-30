@@ -5,6 +5,74 @@ ParrotWhisperer.currentIndex = 1
 ParrotWhisperer.MAX_MESSAGE_LENGTH = 255
 ParrotWhisperer.MESSAGE_DELAY = 2
 ParrotWhisperer.isVisible = true
+ParrotWhisperer.excludeBusy = true
+ParrotWhisperer.excludeMessaged = true
+
+-- Zone names /who reports for players who are inside instanced content. The
+-- lookup is built from the client's own map table, which is locale-correct and
+-- picks up anything missing here; these literals are the enUS fallback for when
+-- that lookup comes back empty. Aliases are listed where the zone string the
+-- server sends may differ from the map name.
+local VANILLA_INSTANCE_ZONES = {
+    -- Dungeons
+    "Ragefire Chasm",
+    "The Deadmines", "Deadmines",
+    "Wailing Caverns",
+    "Shadowfang Keep",
+    "Blackfathom Deeps",
+    "The Stockade", "Stormwind Stockade",
+    "Gnomeregan",
+    "Razorfen Kraul",
+    "Scarlet Monastery", "The Scarlet Monastery",
+    "Razorfen Downs",
+    "Uldaman",
+    "Zul'Farrak",
+    "Maraudon",
+    "The Temple of Atal'Hakkar", "Sunken Temple",
+    "Blackrock Depths",
+    "Blackrock Spire", "Lower Blackrock Spire", "Upper Blackrock Spire",
+    "Dire Maul",
+    "Stratholme",
+    "Scholomance",
+    -- Raids
+    "Molten Core",
+    "Onyxia's Lair",
+    "Blackwing Lair",
+    "Zul'Gurub",
+    "Ruins of Ahn'Qiraj",
+    "Ahn'Qiraj", "Temple of Ahn'Qiraj",
+    "Naxxramas",
+}
+
+-- uiMapIDs are sparse; every Classic Era map sits well below this.
+local MAX_UI_MAP_ID = 2500
+
+-- Built on first use rather than at load, so the client's map data is ready.
+function ParrotWhisperer:GetInstanceZones()
+    if self.instanceZones then return self.instanceZones end
+
+    local zones = {}
+
+    for _, name in ipairs(VANILLA_INSTANCE_ZONES) do
+        zones[name] = true
+    end
+
+    if C_Map and C_Map.GetMapInfo and Enum and Enum.UIMapType then
+        for uiMapID = 1, MAX_UI_MAP_ID do
+            local info = C_Map.GetMapInfo(uiMapID)
+            if info and info.name and info.mapType == Enum.UIMapType.Dungeon then
+                zones[info.name] = true
+            end
+        end
+    end
+
+    self.instanceZones = zones
+    return zones
+end
+
+function ParrotWhisperer:IsBusyZone(area)
+    return area ~= nil and self:GetInstanceZones()[area] == true
+end
 
 function ParrotWhisperer:Initialize()
     if self.initialized then return end
@@ -31,7 +99,7 @@ function ParrotWhisperer:ModifyWhoFrame()
 
     -- Create a parent frame for all ParrotWhisperer elements
     local parrotWhispererFrame = CreateFrame("Frame", "ParrotWhispererFrame", WhoFrame)
-    parrotWhispererFrame:SetSize(220, 150)  -- Adjust size as needed
+    parrotWhispererFrame:SetSize(220, 200)  -- Adjust size as needed
     parrotWhispererFrame:SetPoint("TOPLEFT", WhoFrame, "TOPRIGHT", 10, -5)
     parrotWhispererFrame:SetMovable(true)
     parrotWhispererFrame:EnableMouse(true)
@@ -71,10 +139,30 @@ function ParrotWhisperer:ModifyWhoFrame()
     charCounter:SetPoint("TOPLEFT", scrollFrame, "BOTTOMLEFT", 0, -5)
     charCounter:SetText("0/" .. ParrotWhisperer.MAX_MESSAGE_LENGTH)
 
+    -- Add "Exclude busy" toggle
+    local excludeBusyCheckbox = CreateFrame("CheckButton", "ParrotWhispererExcludeBusyCheckbox", parrotWhispererFrame, "UICheckButtonTemplate")
+    excludeBusyCheckbox:SetSize(24, 24)
+    excludeBusyCheckbox:SetPoint("TOPLEFT", scrollFrame, "BOTTOMLEFT", 0, -20)
+    excludeBusyCheckbox.Text:SetText("Exclude busy (dungeon/raid)")
+    excludeBusyCheckbox:SetChecked(ParrotWhisperer.excludeBusy)
+    excludeBusyCheckbox:SetScript("OnClick", function(self)
+        ParrotWhisperer.excludeBusy = self:GetChecked() and true or false
+    end)
+
+    -- Add "Exclude already messaged" toggle
+    local excludeMessagedCheckbox = CreateFrame("CheckButton", "ParrotWhispererExcludeMessagedCheckbox", parrotWhispererFrame, "UICheckButtonTemplate")
+    excludeMessagedCheckbox:SetSize(24, 24)
+    excludeMessagedCheckbox:SetPoint("TOPLEFT", excludeBusyCheckbox, "BOTTOMLEFT", 0, 1)
+    excludeMessagedCheckbox.Text:SetText("Exclude already messaged")
+    excludeMessagedCheckbox:SetChecked(ParrotWhisperer.excludeMessaged)
+    excludeMessagedCheckbox:SetScript("OnClick", function(self)
+        ParrotWhisperer.excludeMessaged = self:GetChecked() and true or false
+    end)
+
     -- Add "Send to All" button
     local sendAllButton = CreateFrame("Button", "ParrotWhispererSendAllButton", parrotWhispererFrame, "UIPanelButtonTemplate")
     sendAllButton:SetSize(100, 22)
-    sendAllButton:SetPoint("TOPLEFT", scrollFrame, "BOTTOMLEFT", 0, -30)
+    sendAllButton:SetPoint("TOPLEFT", scrollFrame, "BOTTOMLEFT", 0, -72)
     sendAllButton:SetText("Send to All")
     sendAllButton:SetScript("OnClick", function(self)
         if ParrotWhisperer.isSending then
@@ -151,28 +239,38 @@ end
 function ParrotWhisperer:SendNextMessage()
     if not self.isSending then return end
 
-    local button = _G["WhoFrameButton"..self.currentIndex]
-    if button and button:IsShown() then
-        local name = _G["WhoFrameButton"..self.currentIndex.."Name"]:GetText()
-        if name and not self.messagedPlayers[name] then
+    -- Walk the who results themselves rather than the visible rows: the rows are
+    -- a scrolling window over the results, so scraping them only ever reached
+    -- the page on screen, and only the result carries the player's zone.
+    local numResults = C_FriendList.GetNumWhoResults()
+
+    while self.currentIndex <= numResults do
+        local info = C_FriendList.GetWhoInfo(self.currentIndex)
+        local name = info and info.fullName
+
+        self.currentIndex = self.currentIndex + 1
+
+        if not name or name == "" then
+            print("Parrot Whisperer: Skipped unknown (no name in result)")
+        elseif self.excludeMessaged and self.messagedPlayers[name] then
+            print("Parrot Whisperer: Skipped " .. name .. " (already messaged)")
+        elseif self.excludeBusy and self:IsBusyZone(info.area) then
+            print("Parrot Whisperer: Skipped " .. name .. " (busy in " .. info.area .. ")")
+        else
             SendChatMessage(self.message, "WHISPER", nil, name)
             self.messagedPlayers[name] = true
             print("Parrot Whisperer: Sent message to " .. name)
-            self.currentIndex = self.currentIndex + 1
-            C_Timer.After(self.MESSAGE_DELAY, function() 
+            C_Timer.After(self.MESSAGE_DELAY, function()
                 if self.isSending then
                     self:SendNextMessage()
                 end
             end)
-        else
-            print("Parrot Whisperer: Skipped " .. (name or "unknown") .. " (already messaged or nil)")
-            self.currentIndex = self.currentIndex + 1
-            self:SendNextMessage()  -- Immediately proceed to next player
+            return
         end
-    else
-        print("Parrot Whisperer: Finished sending messages to all visible players.")
-        self:StopSending()
     end
+
+    print("Parrot Whisperer: Finished sending messages to all matching players.")
+    self:StopSending()
 end
 
 function ParrotWhisperer:StopSending()
