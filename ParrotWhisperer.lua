@@ -213,13 +213,31 @@ function ParrotWhisperer:ToggleVisibility()
     self.isVisible = not self.isVisible
 end
 
+-- The who results are live and we send across many seconds: a fresh /who landing
+-- mid-run would shift every index under us and we'd whisper the wrong people.
+-- Copy out what we need before the first message goes.
+function ParrotWhisperer:SnapshotWhoResults()
+    local queue = {}
+
+    for i = 1, C_FriendList.GetNumWhoResults() do
+        local info = C_FriendList.GetWhoInfo(i)
+
+        if info and info.fullName and info.fullName ~= "" then
+            queue[#queue + 1] = { name = info.fullName, area = info.area }
+        end
+    end
+
+    return queue
+end
+
 function ParrotWhisperer:SendToAll(message)
     if self.isSending then return end
-    
+
     if message and message ~= "" and message ~= "Enter message here" then
         self.isSending = true
         self.currentIndex = 1
         self.message = message
+        self.queue = self:SnapshotWhoResults()
         ParrotWhispererSendAllButton:SetText("Stop Sending")
         self:SendNextMessage()
     else
@@ -230,23 +248,18 @@ end
 function ParrotWhisperer:SendNextMessage()
     if not self.isSending then return end
 
-    -- Walk the who results themselves rather than the visible rows: the rows are
-    -- a scrolling window over the results, so scraping them only ever reached
-    -- the page on screen, and only the result carries the player's zone.
-    local numResults = C_FriendList.GetNumWhoResults()
+    local queue = self.queue or {}
 
-    while self.currentIndex <= numResults do
-        local info = C_FriendList.GetWhoInfo(self.currentIndex)
-        local name = info and info.fullName
+    while self.currentIndex <= #queue do
+        local entry = queue[self.currentIndex]
+        local name = entry.name
 
         self.currentIndex = self.currentIndex + 1
 
-        if not name or name == "" then
-            print("Parrot Whisperer: Skipped unknown (no name in result)")
-        elseif self.excludeMessaged and self.messagedPlayers[name] then
+        if self.excludeMessaged and self.messagedPlayers[name] then
             print("Parrot Whisperer: Skipped " .. name .. " (already messaged)")
-        elseif self.excludeBusy and self:IsBusyZone(info.area) then
-            print("Parrot Whisperer: Skipped " .. name .. " (busy in " .. info.area .. ")")
+        elseif self.excludeBusy and self:IsBusyZone(entry.area) then
+            print("Parrot Whisperer: Skipped " .. name .. " (busy in " .. entry.area .. ")")
         else
             SendChatMessage(self.message, "WHISPER", nil, name)
             self.messagedPlayers[name] = true
@@ -268,6 +281,7 @@ function ParrotWhisperer:StopSending()
     self.isSending = false
     self.currentIndex = 1
     self.message = nil
+    self.queue = nil
     print("Parrot Whisperer: Stopped sending messages.")
     ParrotWhispererSendAllButton:SetText("Send to All")
 end
