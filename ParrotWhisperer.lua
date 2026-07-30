@@ -166,6 +166,7 @@ function ParrotWhisperer:ModifyWhoFrame()
     sendAllButton:SetText("Send to All")
     sendAllButton:SetScript("OnClick", function(self)
         if ParrotWhisperer.isSending then
+            print("Parrot Whisperer: Stopped sending messages.")
             ParrotWhisperer:StopSending()
         else
             local message = ParrotWhispererInputBox:GetText()
@@ -238,6 +239,9 @@ function ParrotWhisperer:SendToAll(message)
         self.currentIndex = 1
         self.message = message
         self.queue = self:SnapshotWhoResults()
+        self.sentCount = 0
+        self.skippedBusyCount = 0
+        self.skippedMessagedCount = 0
         ParrotWhispererSendAllButton:SetText("Stop Sending")
         self:SendNextMessage()
     else
@@ -257,12 +261,15 @@ function ParrotWhisperer:SendNextMessage()
         self.currentIndex = self.currentIndex + 1
 
         if self.excludeMessaged and self.messagedPlayers[name] then
+            self.skippedMessagedCount = self.skippedMessagedCount + 1
             print("Parrot Whisperer: Skipped " .. name .. " (already messaged)")
         elseif self.excludeBusy and self:IsBusyZone(entry.area) then
+            self.skippedBusyCount = self.skippedBusyCount + 1
             print("Parrot Whisperer: Skipped " .. name .. " (busy in " .. entry.area .. ")")
         else
             SendChatMessage(self.message, "WHISPER", nil, name)
             self.messagedPlayers[name] = true
+            self.sentCount = self.sentCount + 1
             print("Parrot Whisperer: Sent message to " .. name)
             C_Timer.After(self.MESSAGE_DELAY, function()
                 if self.isSending then
@@ -282,7 +289,8 @@ function ParrotWhisperer:StopSending()
     self.currentIndex = 1
     self.message = nil
     self.queue = nil
-    print("Parrot Whisperer: Stopped sending messages.")
+    print(string.format("Parrot Whisperer: %d whispered, %d skipped (busy), %d skipped (already messaged).",
+        self.sentCount or 0, self.skippedBusyCount or 0, self.skippedMessagedCount or 0))
     ParrotWhispererSendAllButton:SetText("Send to All")
 end
 
