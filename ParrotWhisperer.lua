@@ -170,7 +170,6 @@ function ParrotWhisperer:ModifyWhoFrame()
             ParrotWhisperer:StopSending()
         else
             local message = ParrotWhispererInputBox:GetText()
-            print("Attempting to send message: " .. message)
             ParrotWhisperer:SendToAll(message)
         end
     end)
@@ -262,15 +261,12 @@ function ParrotWhisperer:SendNextMessage()
 
         if self.excludeMessaged and self.messagedPlayers[name] then
             self.skippedMessagedCount = self.skippedMessagedCount + 1
-            print("Parrot Whisperer: Skipped " .. name .. " (already messaged)")
         elseif self.excludeBusy and self:IsBusyZone(entry.area) then
             self.skippedBusyCount = self.skippedBusyCount + 1
-            print("Parrot Whisperer: Skipped " .. name .. " (busy in " .. entry.area .. ")")
         else
             SendChatMessage(self.message, "WHISPER", nil, name)
             self.messagedPlayers[name] = true
             self.sentCount = self.sentCount + 1
-            print("Parrot Whisperer: Sent message to " .. name)
             C_Timer.After(self.MESSAGE_DELAY, function()
                 if self.isSending then
                     self:SendNextMessage()
@@ -280,7 +276,6 @@ function ParrotWhisperer:SendNextMessage()
         end
     end
 
-    print("Parrot Whisperer: Finished sending messages to all matching players.")
     self:StopSending()
 end
 
