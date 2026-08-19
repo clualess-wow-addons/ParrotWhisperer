@@ -291,3 +291,12 @@ end
 
 -- Initialize the addon
 ParrotWhisperer:Initialize()
+
+local loginFrame = CreateFrame("Frame")
+loginFrame:RegisterEvent("PLAYER_LOGIN")
+loginFrame:SetScript("OnEvent", function()
+    -- print() skips the client's {square}->icon chat substitution, so apply it ourselves
+    C_Timer.After(3, function()
+        print(C_ChatInfo.ReplaceIconAndGroupExpressions("{square} |cffffd200ParrotWhisperer:|r |cff69ccf0Found a bug? Report it on GitHub (PRs welcome) - github.com/clualess-wow-addons/ParrotWhisperer|r"))
+    end)
+end)
